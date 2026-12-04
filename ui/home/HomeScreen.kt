@@ -2,17 +2,23 @@ package com.example.xcplayer.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -20,14 +26,23 @@ import com.example.xcplayer.ui.theme.*
 
 @Composable
 fun HomeScreen(
-    playlistName: String = "Playlist 1",
-    expireDate: String = "12/11/2027 13:30",
-    onNavigateLive: () -> Unit,
-    onNavigateMovies: () -> Unit,
-    onNavigateSeries: () -> Unit,
-    onNavigateRadio: () -> Unit,
-    onNavigateSettings: () -> Unit
+    playlistName: String,
+    expireDate: String,
+    onOpenLive: () -> Unit,
+    onOpenMovies: () -> Unit,
+    onOpenSeries: () -> Unit,
+    onOpenRadio: () -> Unit,
+    onOpenCatchup: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onRefresh: () -> Unit,
+    onChangePlaylist: () -> Unit
 ) {
+    val firstCardFocus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        firstCardFocus.requestFocus()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -36,81 +51,114 @@ fun HomeScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Üst Başlık ve Playlist Bilgisi
+        // Üst Logo ve Abonelik Bilgisi
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("XC Player", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = TextWhite)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text("Geçerli çalma listesi: $playlistName", color = TextWhite, fontSize = 16.sp)
-            Text("Aktif  •  Bu tarihte sona eriyor: $expireDate", color = AccentYellow, fontSize = 14.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Whatshot, contentDescription = null, tint = AccentYellow, modifier = Modifier.size(36.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("XC Player", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = TextWhite)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("Geçerli çalma listesi: $playlistName", color = TextWhite, fontSize = 15.sp)
+            Text("Aktif  •  Bu tarihte sona eriyor: $expireDate", color = AccentYellow, fontSize = 13.sp)
         }
 
-        // 4 Ana Kart (Canlı TV, Filmler, Diziler, Radyolar)
+        // 4 Ana Kategori Kartı
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            MenuCard("Canlı TV", "Yerel Erişim", Modifier.weight(1f), onNavigateLive)
-            MenuCard("Filmler", "Yerel Erişim", Modifier.weight(1f), onNavigateMovies)
-            MenuCard("Diziler", "Yerel Erişim", Modifier.weight(1f), onNavigateSeries)
-            MenuCard("Radyolar", "", Modifier.weight(1f), onNavigateRadio)
+            MainTileCard("Canlı TV", "Yerel Erişim", Icons.Default.LiveTv, Modifier.weight(1f).focusRequester(firstCardFocus), onOpenLive)
+            MainTileCard("Filmler", "Yerel Erişim", Icons.Default.Movie, Modifier.weight(1f), onOpenMovies)
+            MainTileCard("Diziler", "Yerel Erişim", Icons.Default.VideoLibrary, Modifier.weight(1f), onOpenSeries)
+            MainTileCard("Radyolar", "", Icons.Default.Radio, Modifier.weight(1f), onOpenRadio)
         }
 
-        // Alt Kontrol Butonları (Yenile, Çalma Listesi, Dil, Ayarlar)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BottomActionButton("Yenile") { }
-            BottomActionButton("Çalma Listesini Değiştir") { }
-            BottomActionButton("Dil (TR)") { }
-            BottomActionButton("Ayarlar", onNavigateSettings)
+        // Alt Kontrol Barı (Yenile, Çalma Listesi, Dil, Tekrar İzle TV / Catch-Up, Ayarlar)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BottomPillButton("Yenile", onRefresh)
+            BottomPillButton("Çalma Listesini Değiştir", onChangePlaylist)
+            BottomPillButton("Dil (TR)") { }
+            BottomPillButton("Tekrar İzle TV", onOpenCatchup, highlight = true)
+            BottomIconButton(Icons.Default.Settings, onOpenSettings)
         }
     }
 }
 
 @Composable
-fun MenuCard(title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    var isFocused by remember { mutableStateOf(false) }
-    val borderColor = if (isFocused) AccentYellow else Color.White.copy(alpha = 0.3f)
+fun MainTileCard(
+    title: String,
+    badge: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
-            .height(180.dp)
-            .onFocusChanged { isFocused = it.isFocused }
+            .height(175.dp)
+            .onFocusChanged { focused = it.isFocused }
             .focusable()
             .clickable { onClick() }
-            .background(if (isFocused) PanelBlueLight else PanelBlue, RoundedCornerShape(12.dp))
-            .border(if (isFocused) 3.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
+            .background(if (focused) PanelBlueLight else PanelBlue, RoundedCornerShape(14.dp))
+            .border(if (focused) 3.dp else 1.dp, if (focused) AccentYellow else Color.White.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextWhite)
-        if (subtitle.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(12.dp))
+        Icon(icon, contentDescription = title, tint = TextWhite, modifier = Modifier.size(54.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextWhite)
+        if (badge.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
             Box(
                 modifier = Modifier
                     .background(AccentYellow, RoundedCornerShape(6.dp))
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .padding(horizontal = 12.dp, vertical = 3.dp)
             ) {
-                Text(subtitle, fontSize = 11.sp, color = Color.Black, fontWeight = FontWeight.SemiBold)
+                Text(badge, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextDark)
             }
         }
     }
 }
 
 @Composable
-fun BottomActionButton(label: String, onClick: () -> Unit) {
-    var isFocused by remember { mutableStateOf(false) }
+fun BottomPillButton(text: String, onClick: () -> Unit, highlight: Boolean = false) {
+    var focused by remember { mutableStateOf(false) }
+    val bg = when {
+        focused -> AccentYellow
+        highlight -> CatchupGreen
+        else -> PanelBlueLight
+    }
     Box(
         modifier = Modifier
-            .onFocusChanged { isFocused = it.isFocused }
+            .onFocusChanged { focused = it.isFocused }
             .focusable()
             .clickable { onClick() }
-            .background(if (isFocused) AccentYellow else PanelBlueLight, RoundedCornerShape(8.dp))
-            .padding(horizontal = 18.dp, vertical = 10.dp)
+            .background(bg, RoundedCornerShape(8.dp))
+            .border(if (focused) 2.dp else 0.dp, Color.White, RoundedCornerShape(8.dp))
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        Text(
-            text = label,
-            color = if (isFocused) Color.Black else TextWhite,
-            fontWeight = FontWeight.Medium
-        )
+        Text(text, color = if (focused) TextDark else TextWhite, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+    }
+}
+
+@Composable
+fun BottomIconButton(icon: ImageVector, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .clickable { onClick() }
+            .background(if (focused) AccentYellow else PanelBlueLight, RoundedCornerShape(20.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = if (focused) TextDark else TextWhite, modifier = Modifier.size(20.dp))
     }
 }
